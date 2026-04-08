@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MATRIX: EVOLUTION V17.7</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=JetBrains+Mono&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --bg: #000; --glass: rgba(15, 15, 30, 0.96); --red: #ff3e3e; --green: #2ecc71; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'JetBrains Mono', monospace; }
+        canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        
+        /* TOP NAVIGATION BAR (SCROLLABLE) */
+        #nav-scroll { 
+            position: fixed; top: 0; left: 0; right: 0; z-index: 2000; 
+            background: rgba(0,0,0,0.9); border-bottom: 1px solid var(--neon);
+            display: none; flex-direction: column;
+        }
+        #royal-banner { 
+            width: 100%; height: 24px; background: var(--gold); color: black; 
+            display: flex; align-items: center; justify-content: center; 
+            font-family: 'Orbitron'; font-size: 0.65rem; font-weight: 900; 
+            text-transform: uppercase; padding: 0 10px;
+        }
+        .nav-buttons {
+            display: flex; overflow-x: auto; white-space: nowrap; padding: 10px; gap: 10px;
+            scrollbar-width: none; /* Firefox */
+        }
+        .nav-buttons::-webkit-scrollbar { display: none; /* Chrome/Safari */ }
+        
+        .nav-btn {
+            flex: 0 0 auto; padding: 12px 20px; border-radius: 8px; border: 1px solid var(--neon);
+            background: rgba(0, 242, 255, 0.05); color: var(--neon); font-family: 'Orbitron';
+            font-size: 0.8rem; font-weight: 900; text-transform: uppercase; cursor: pointer;
+        }
+        .nav-btn.active { background: var(--neon); color: black; }
+
+        /* SCREENS */
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; padding: 120px 15px 20px 15px; overflow-y: auto; background: rgba(0,0,0,0.94); }
+        .panel { background: var(--glass); border-radius: 15px; padding: 15px; border: 1px solid rgba(0, 242, 255, 0.2); margin-bottom: 15px; max-width: 500px; margin: 0 auto 15px auto; }
+
+        /* HUD STATS (FLOATING BOTTOM) */
+        #hud-stats {
+            position: fixed; bottom: 15px; left: 15px; right: 15px; z-index: 1000;
+            display: flex; justify-content: space-between; padding: 12px 20px;
+            background: rgba(0,0,0,0.8); border: 1px solid #333; border-radius: 50px;
+            font-family: 'Orbitron'; font-size: 0.9rem; pointer-events: none;
+        }
+
+        /* MATH & GRADES */
+        .grade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        .grade-pill { padding: 12px 2px; border: 1px solid #444; border-radius: 8px; font-family: 'Orbitron'; font-size: 0.6rem; text-align: center; color: #888; }
+        .grade-pill.active { border-color: var(--neon); color: var(--neon); background: rgba(0, 242, 255, 0.1); }
+        #q-text { font-size: 3.8rem; font-family: 'Orbitron'; color: var(--neon); text-align: center; margin: 15px 0; }
+        .math-opt { width: 100%; padding: 25px; border-radius: 15px; border: 2px solid var(--neon); background: rgba(0,242,255,0.05); color: white; font-family: 'Orbitron'; font-size: 2rem; margin-bottom: 10px; }
+
+        /* ACTION BUTTONS */
+        .action-btn { width: 100%; padding: 15px; border-radius: 10px; border: none; font-weight: 900; background: var(--pink); color: white; font-family: 'Orbitron'; font-size: 0.9rem; margin: 5px 0; text-transform: uppercase; }
+        .input-field { width: 100%; padding: 12px; margin: 5px 0; background: #000; border: 1px solid #444; color: white; border-radius: 8px; font-family: 'Orbitron'; text-align: center; }
+
+        /* LB & BACKPACK */
+        .lb-row { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #222; font-size: 0.8rem; }
+        .bp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .bp-item { background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #333; font-size: 0.6rem; }
+    </style>
+</head>
+<body>
+    <canvas id="world"></canvas>
+    
+    <div id="nav-scroll">
+        <div id="royal-banner">CONNECTING...</div>
+        <div class="nav-buttons">
+            <button class="nav-btn" id="btn-core" onclick="Router.go('core')">MINING</button>
+            <button class="nav-btn" id="btn-shop" onclick="Router.go('shop')">SHOP</button>
+            <button class="nav-btn" id="btn-collection" onclick="App.openCollection()">BACKPACK</button>
+            <button class="nav-btn" id="btn-rank" onclick="Router.go('rank')">RANKINGS</button>
+            <button class="nav-btn" id="btn-king" style="display:none; border-color:var(--gold); color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+    </div>
+
+    <div id="hud-stats" style="display:none;">
+        <div style="color:var(--gold);">💎 <span id="gems-display">0</span></div>
+        <div style="color:var(--pink);">RB <span id="rb-display">0</span></div>
+    </div>
+
+    <div id="screen-auth" class="screen" style="display:flex; justify-content:center; align-items:center; z-index:6000; padding:0;">
+        <div class="panel" style="width: 85%; text-align: center;">
+            <h2 style="font-family:'Orbitron'; color:var(--neon); margin-bottom:20px;">MATRIX INITIALIZE</h2>
+            <input type="text" id="auth-u" class="input-field" placeholder="USER ID">
+            <input type="password" id="auth-p" class="input-field" placeholder="PASSCODE">
+            <button class="action-btn" style="background:var(--neon); color:black;" onclick="Auth.execute()">ENTER</button>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div class="grade-grid">
+            <div id="gp-50" class="grade-pill" onclick="App.setGrade(50)">K-1</div>
+            <div id="gp-75" class="grade-pill" onclick="App.setGrade(75)">2-3</div>
+            <div id="gp-100" class="grade-pill" onclick="App.setGrade(100)">4-5</div>
+            <div id="gp-150" class="grade-pill" onclick="App.setGrade(150)">6-7</div>
+            <div id="gp-250" class="grade-pill" onclick="App.setGrade(250)">8-12</div>
+            <div id="gp-300" class="grade-pill" onclick="App.setGrade(300)">ADULT</div>
+        </div>
+        <div id="q-text">...</div>
+        <div id="opt-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;"></div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <div class="panel" style="text-align:center;">
+            <p id="rb-cost-preview" style="color:var(--pink); font-size:0.8rem; margin:0;">RB COST: ---</p>
+            <button id="btn-rebirth" class="action-btn">EXECUTE REBIRTH</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:15px;">
+            <button class="action-btn" style="background:var(--glass); border:1px solid var(--neon);" onclick="App.switchShopTab('normal')">GENERAL</button>
+            <button class="action-btn" style="background:var(--glass); border:1px solid var(--gold);" onclick="App.switchShopTab('crown')">👑 CROWN</button>
+        </div>
+        <div id="shop-list"></div>
+    </div>
+
+    <div id="screen-collection" class="screen">
+        <h3 style="text-align:center; font-family:'Orbitron';">BACKPACK</h3>
+        <div class="panel"><div id="bp-grid" class="bp-grid"></div></div>
+    </div>
+
+    <div id="screen-rank" class="screen">
+        <div class="panel" style="border-color:var(--gold);"><h4>💎 TOP GEMS</h4><div id="lb-gems"></div></div>
+        <div class="panel" style="border-color:var(--green);"><h4>🎒 ASSET WORTH</h4><div id="lb-worth"></div></div>
+        <div class="panel" style="border-color:var(--pink);"><h4>🌀 REBIRTHS</h4><div id="lb-rebirth"></div></div>
+    </div>
+
+    <div id="screen-king" class="screen">
+        <h3 style="color:var(--gold); text-align:center;">KING TERMINAL</h3>
+        <div class="panel" style="border-color:var(--gold)">
+            <input type="text" id="k-msg" class="input-field" placeholder="BROADCAST MESSAGE">
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.sendBroadcast()">SET GLOBAL BANNER</button>
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.collectTax()">COLLECT 5% TAX</button>
+        </div>
+        <div class="panel" style="border-color:var(--green)">
+            <input type="text" id="k-dest" class="input-field" placeholder="TARGET USER ID">
+            <input type="number" id="k-amt" class="input-field" placeholder="GEMS TO DISPATCH">
+            <button class="action-btn" style="background:var(--green); color:black;" onclick="App.dispatchGems()">SEND GEMS</button>
+        </div>
+        <div class="panel" style="border-color:var(--neon)">
+            <h4>FORGE ITEM</h4>
+            <input type="text" id="m-name" class="input-field" placeholder="NAME"><input type="text" id="m-icon" class="input-field" placeholder="EMOJI">
+            <input type="number" id="m-price" class="input-field" placeholder="PRICE">
+            <select id="m-tier" class="input-field"><option value="normal">NORMAL</option><option value="crown">CROWN</option></select>
+            <button class="action-btn" style="background:var(--neon); color:black;" onclick="App.forgeItem()">FORGE</button>
+        </div>
+        <div class="panel">
+            <h4>SHOP MANAGER</h4>
+            <div id="k-restock-list"></div>
+        </div>
+        <button class="action-btn" style="background:var(--red);" onclick="App.omegaWipe()">OMEGA WIPE (RESET WORLD)</button>
+    </div>
+
+<script>
+const firebaseConfig = { databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const DB = firebase.database();
+
+const Auth = {
+    async execute() {
+        const u = document.getElementById('auth-u').value.toUpperCase().trim();
+        const p = document.getElementById('auth-p').value.trim();
+        if(!u || !p) return;
+        const s = await DB.ref('users/' + u).once('value');
+        let d = s.val();
+        if(!d) { d = { name: u, pass: p, gems: 500, rebirth: 0, timePlayed: 0 }; await DB.ref('users/' + u).set(d); }
+        if(d.pass === p) {
+            document.getElementById('screen-auth').style.display='none';
+            document.getElementById('nav-scroll').style.display='flex';
+            document.getElementById('hud-stats').style.display='flex';
+            if(u === 'KING') document.getElementById('btn-king').style.display='block';
+            App.init(d); Router.go('core');
+        }
+    }
+};
+
+const Router = {
+    go(s) {
+        document.querySelectorAll('.screen').forEach(x => x.style.display='none');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('screen-'+s).style.display = (s==='core'?'flex':'block');
+        const btn = document.getElementById('btn-'+s); if(btn) btn.classList.add('active');
+        if(s==='shop') App.drawShop();
+        if(s==='king') App.drawKingTools();
+    }
+};
+
+const App = {
+    init(d) {
+        this.u = d.name; this.gems = d.gems; this.rebirth = Number(d.rebirth) || 0; this.grade = 50; this.shopTab = 'normal';
+        this.setupSync(); this.init3D(); this.animate(); this.setGrade(50);
+        setInterval(() => { DB.ref('users/'+this.u+'/timePlayed').transaction(t => (t||0)+1); }, 60000);
+    },
+    setupSync() {
+        DB.ref('users/'+this.u).on('value', s => {
+            const v = s.val(); if(!v) return;
+            this.gems = v.gems; this.rebirth = Number(v.rebirth) || 0;
+            document.getElementById('gems-display').innerText = Math.floor(this.gems).toLocaleString();
+            document.getElementById('rb-display').innerText = this.rebirth;
+        });
+        DB.ref('system/broadcast').on('value', s => { document.getElementById('royal-banner').innerText = s.val() || "SYSTEM ONLINE"; });
+        DB.ref('users').on('value', s => {
+            const lg = document.getElementById('lb-gems'), lr = document.getElementById('lb-rebirth'), lw = document.getElementById('lb-worth');
+            lg.innerHTML = ''; lr.innerHTML = ''; lw.innerHTML = ''; let arr = [];
+            s.forEach(c => { 
+                const d = c.val(); if(d && d.name !== 'KING') { 
+                    d.rb = Number(d.rebirth) || 0; 
+                    let v = 0; if(d.backpack) Object.values(d.backpack).forEach(i => v += Number(i.price||0));
+                    d.worth = v; arr.push(d); 
+                }
+            });
+            arr.sort((a,b)=>b.gems-a.gems).slice(0,5).forEach(u=>{ lg.innerHTML += `<div class="lb-row"><span>${u.name}</span><span>${Math.floor(u.gems).toLocaleString()}</span></div>`; });
+            arr.sort((a,b)=>b.worth-a.worth).slice(0,5).forEach(u=>{ lw.innerHTML += `<div class="lb-row"><span>${u.name}</span><span>${u.worth.toLocaleString()}</span></div>`; });
+            arr.sort((a,b)=>b.rb-a.rb).slice(0,5).forEach(u=>{ lr.innerHTML += `<div class="lb-row"><span>${u.name}</span><span>RB ${u.rb}</span></div>`; });
+        });
+    },
+    setGrade(g) {
+        this.grade = g; document.querySelectorAll('.grade-pill').forEach(p => p.classList.remove('active'));
+        document.getElementById('gp-'+g).classList.add('active'); this.nextQ();
+    },
+    nextQ() {
+        let a, b, op, ans;
+        if(this.grade === 50) { a=rand(1,12); b=rand(1,10); ans=a+b; op='+'; }
+        else if(this.grade === 100) { a=rand(2,12); b=rand(2,11); ans=a*b; op='×'; }
+        else if(this.grade === 300) { a=rand(30,70); b=rand(20,50); ans=a*b; op='×'; }
+        else { a=rand(10,30); b=rand(5,20); ans=a*b; op='×'; }
+        
+        const pot = Math.floor(this.grade * (1 + this.rebirth * 0.3));
+        document.getElementById('q-text').innerText = `${a} ${op} ${b}`;
+        const grid = document.getElementById('opt-grid'); grid.innerHTML = '';
+        [ans, ans+rand(1,5), ans-rand(1,5), ans+11].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className = 'math-opt'; btn.innerText = o;
+            btn.onclick = () => {
+                if(o === ans) { this.gems += pot; confetti({ particleCount: 30 }); }
+                else { this.gems = Math.max(0, this.gems - pot); }
+                DB.ref('users/'+this.u).update({gems: this.gems}); this.nextQ();
+            };
+            grid.appendChild(btn);
+        });
+    },
+    switchShopTab(t) { if(t==='crown'&&this.rebirth<5){alert("RB 5+ REQ"); return;} this.shopTab=t; this.drawShop(); },
+    drawShop() {
+        const cost = 1000 + (2500 * this.rebirth);
+        document.getElementById('rb-cost-preview').innerText = `RB COST: ${cost.toLocaleString()} 💎`;
+        document.getElementById('btn-rebirth').onclick = () => { if(this.gems >= cost) DB.ref('users/'+this.u).update({rebirth: this.rebirth+1, gems: 0}); };
+        const list = document.getElementById('shop-list');
+        DB.ref('system/shop').on('value', s => {
+            list.innerHTML = '';
+            s.forEach(c => {
+                const i = c.val(); if(i.tier !== this.shopTab) return;
+                list.innerHTML += `<div class="panel" style="text-align:center;"><b>${i.icon} ${i.name}</b><p>${i.price.toLocaleString()}💎 (Stock: ${i.stock})</p><button class="action-btn" onclick="App.buyItem('${c.key}')" ${i.stock<=0?'disabled':''}>BUY</button></div>`;
+            });
+        });
+    },
+    async buyItem(k) {
+        const s = await DB.ref('system/shop/'+k).once('value'); const i = s.val();
+        if(this.gems >= i.price && i.stock > 0) {
+            this.gems -= i.price; DB.ref('users/'+this.u).update({gems: this.gems});
+            DB.ref('users/'+this.u+'/backpack').push(i);
+            DB.ref('system/shop/'+k+'/stock').transaction(c => c - 1);
+        }
+    },
+    openCollection() {
+        Router.go('collection'); const g = document.getElementById('bp-grid'); g.innerHTML = '';
+        DB.ref('users/'+this.u+'/backpack').once('value', s => {
+            if(s.exists()) s.forEach(c => { const i = c.val(); g.innerHTML += `<div class="bp-item"><div>${i.icon}</div><div>${i.name}</div></div>`; });
+            else g.innerHTML = "<p>EMPTY</p>";
+        });
+    },
+    drawKingTools() {
+        const rl = document.getElementById('k-restock-list');
+        DB.ref('system/shop').on('value', s => {
+            rl.innerHTML = ''; s.forEach(c => { const d = c.val(); rl.innerHTML += `<div class="lb-row"><span>${d.name} (${d.stock})</span><button onclick="App.restock('${c.key}')">+10</button></div>`; });
+        });
+    },
+    restock(k) { DB.ref('system/shop/'+k+'/stock').transaction(s => (s||0) + 10); },
+    forgeItem() {
+        const n=document.getElementById('m-name').value, i=document.getElementById('m-icon').value, p=parseInt(document.getElementById('m-price').value), t=document.getElementById('m-tier').value;
+        if(n && i && !isNaN(p)) { DB.ref('system/shop').push({name:n, icon:i, price:p, stock:10, tier:t}); alert("FORGED"); }
+    },
+    sendBroadcast() { const m = document.getElementById('k-msg').value.toUpperCase(); if(m) DB.ref('system/broadcast').set("👑 KING: " + m); },
+    dispatchGems() {
+        const t = document.getElementById('k-dest').value.toUpperCase().trim(); const a = parseInt(document.getElementById('k-amt').value);
+        if(t && !isNaN(a)) { DB.ref('users/'+t+'/gems').transaction(g => (g || 0) + a); alert("SENT"); }
+    },
+    collectTax() {
+        DB.ref('users').once('value', s => {
+            let total = 0; s.forEach(c => { const d = c.val(); if(d.name !== 'KING' && d.gems > 50) { const tx = Math.floor(d.gems * 0.05); DB.ref('users/'+c.key+'/gems').transaction(g => g - tx); total += tx; }});
+            DB.ref('users/KING/gems').transaction(g => (g || 0) + total); alert("TAXED: " + total);
+        });
+    },
+    omegaWipe() { if(confirm("RESET WORLD?")) DB.ref('users').once('value', s => s.forEach(c => { if(c.key !== 'KING') DB.ref('users/'+c.key).update({gems:0, rebirth:0, backpack:null}); })); },
+    init3D() {
+        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(15, 1), new THREE.MeshBasicMaterial({color: 0x00f2ff, wireframe: true}));
+        this.scene.add(this.mesh); this.camera.position.z = 40;
+    },
+    animate() { requestAnimationFrame(()=>this.animate()); if(this.mesh) { this.mesh.rotation.y += 0.005; } this.renderer.render(this.scene, this.camera); }
+};
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1) + min); }
+</script>
+</body>
+</html>
